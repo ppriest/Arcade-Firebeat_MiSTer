@@ -30,9 +30,9 @@ with Quartus Prime 17.0.2 Lite for the DE10-nano.
 **20261129**
 * Beatmania III: `Arcade-Firebeat_bm3_20261129.rbf`
   * Intro/title flicker and skipped frames fixed
-  * P1 and P2 deck speed on the OSD, 63% by default
-  * Center mode on the OSD: P2's keys and Start play as P1's, the pedals stay separate
-  * Raw CD images: the `chdman extractcd` command and the MODE1_RAW requirement are under Requirements
+  * P1 and P2 deck movement speed added to the OSD
+  * 'Center mode' in the OSD: Intended or when playing Center mode. Switches the Keys+Start between P1/P2 so that youcan play on P1's controls only
+* Note that the Main_MiSTer requirement can be satisfied by an official release/snapshot dated Nov 23, 2026 or later (no official release yet though)
 
 **20261122**
 * **Beta** Added: Beatmania III, Append Core Remix, 6th Mix, 7th Mix and The Final, `Arcade-Firebeat_bm3_*.rbf`
@@ -72,21 +72,18 @@ with Quartus Prime 17.0.2 Lite for the DE10-nano.
   chdman extractcd -i gcc01jca01.chd -o gcc01jca01.cue -ob gcc01jca01.bin
   ```
 
-  The core reads 2352-byte frames, so this only works for a disc whose track is `MODE1_RAW`
-  (`chdman info` shows the track type). The Beatmania III program discs are. For a
-  `MODE1` (2048-byte) track, chdman writes 2048-byte sectors, which the core cannot read; use the
-  CHD with `MiSTer_Firebeat` instead.
-
-CHDs need `MiSTer_Firebeat`, a Main_MiSTer build with CHD support for Firebeat, from the latest `releases/MiSTer_Firebeat_*.zip` (Beatmania III's hard disk CHDs need 20261121 or later). Upload it as `MiSTer_Firebeat` in the root of the SDCard and add to `MiSTer.ini`:
+* CHDs need one of:
+  * `Main_MiSTer` >= 23 Nov 2026 from update/update_all (nightly, or in next release)
+  * `MiSTer_Firebeat` (a Main_MiSTer build with CHD support for Firebeat), from the latest `releases/MiSTer_Firebeat_*.zip`. Upload it as `MiSTer_Firebeat` in the root of the SDCard and add to `MiSTer.ini`:
 
 ```
 [Firebeat*]
 main=MiSTer_Firebeat
 ```
 
-* Installing `releases/Firebeat_disc_slots.zip` will prevent you having to manually mount all of the CHDs/discs during boot. It should be unzipped in the root of the SDCard.
+* Unpacking `releases/Firebeat_disc_slots.zip` will prevent you having to manually mount all of the CHDs/discs during boot. It should be unzipped in the root of the SDCard.
 
-* If choosing a disc in the OSD returns to the menu without mounting it, either the SDCard is read-only or the file is corrupt:
+* If choosing a disc in the OSD returns to the menu without mounting it, either the SDCard is read-only or the file is corrupt, or you're not running :
   * Read-only: `touch /media/fat/test` fails. After filesystem errors Linux mounts the card read-only, and Main then fails to open any disc. Repair the card (`chkdsk /f` on a PC).
   * Corrupt: the file's md5 on the MiSTer differs from your copy's. Copy it again.
 
@@ -173,7 +170,7 @@ Controllers:
 
 | Controller | Game | Connection | Set-up |
 |-|-|-|-|
-| ParaParaParadise controller (PS2) | ParaParaParadise | USB | Needs `MiSTer_Firebeat` (above), which switches it on, or, with the standard Main, `releases/ppp_controller_*.zip` unzipped onto the SD card's root: run `ppp_controller` from the Scripts menu to switch it on until the next restart, or `ppp_controller_boot` once to switch it on at every boot (again to undo; the zip is not yet tried on the board). Then map its sensors and buttons. Remember that as it's a USB Joystick, you may need to reset the mapping of pcontrollers to players to use it. |
+| ParaParaParadise controller (PS2) | ParaParaParadise | USB | Needs `MiSTer_Firebeat` (above), which switches it on, or, with the standard Main, `releases/ppp_controller_*.zip` unzipped onto the SD card's root: run `ppp_controller` from the Scripts menu to switch it on until the next restart, or `ppp_controller_boot` once to switch it on at every boot (again to undo; the zip is not yet tried on the board). Then map its sensors and buttons. Remember that as it's a USB Joystick, you may need to reset the mapping of controllers to players to use it. |
 
 ![PPP_PSX_Controller.jpg](docs/setup/PPP_PSX_Controller.jpg)
 
@@ -405,7 +402,7 @@ eighths; 63% by default.
 **Center mode** swaps the two pads' keys 1-5 and Start between the players, so one pad plays with
 P1's deck and P2's keys. Decks, pedals and the other buttons stay with their own pad.
 
-I haven't tried one of the many PSX/PS2-era official or unofficial Betamania III or Betamania IIDX controllers. The USB ones should just work for the keys, but I've yet to ascertain whether the deck will require tweaking. SNAC support is not there for these as I don't have one.
+You can use one of the many PSX/PS2-era official or unofficial Betamania III or Betamania IIDX controllers. The USB ones should just work for the keys, and you shoul dbe able to get a desirable behaviour with the deck speed option. SNAC support is not there for these as I don't have one.
 
 Keyboard: X is player 1's pedal; the cabinet's A and B buttons for the Service mode are mapped to 0 and Minus.
 
@@ -442,6 +439,7 @@ with an empty drive.
 
 You might want to download a one with existing hiscores, ready to unlock the last song: https://lay.bm5keys-forever.com/en/2019/04/mnemoniq-ed-data/. This can be dropped in and used as-is.
 
+The original BM III checks the header of the files matches the disk serial. Later games you're free to just copy the files around...
 
 #### 6. Video output
 
