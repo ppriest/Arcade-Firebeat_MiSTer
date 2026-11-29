@@ -13,12 +13,13 @@ module tb_bm3ctrl;
 	logic [15:0] ana [2] = '{16'd0, 16'd0};
 	logic [24:0] mouse = '0;
 	logic  [1:0] src [2] = '{2'd0, 2'd0};
+	logic  [2:0] spd [2] = '{3'd0, 3'd0};
 	logic [10:0] ps2_key = '0;
 	logic  [9:0] tt [2];
 	logic  [4:0] dial [7];
 	logic        kb_pedal, kb_b;
 
-	bm3_ctrl #(.TICK(16)) dut (.clk, .pad, .ana, .mouse, .src, .ps2_key, .tt, .dial, .kb_pedal, .kb_b);
+	bm3_ctrl #(.TICK(16)) dut (.clk, .pad, .ana, .mouse, .src, .spd, .ps2_key, .tt, .dial, .kb_pedal, .kb_b);
 
 	int errs = 0;
 
@@ -171,6 +172,27 @@ module tb_bm3ctrl;
 		frames(1);
 		check_dial(6, 0, "Left without Effect");
 		check_tt(0, 52 - 60 - 15, "Left without Effect turns the deck");
+
+		// speed: deck 2 at 3/8, the d-pad 15 * 3/8 = 5.625 a frame, the fraction carried
+		spd[1] = 3'd3;
+		pad[1][0] = 1;
+		frames(8);
+		pad[1][0] = 0;
+		frames(1);
+		check_tt(1, 45, "deck 2 at 3/8, d-pad right 8 frames");
+		pad[1][1] = 1;
+		frames(1);
+		pad[1][1] = 0;
+		frames(1);
+		check_tt(1, 39, "deck 2 at 3/8, d-pad left 1 frame (floor of 39.375)");
+		spd[1] = 3'd1;
+		pad[1][0] = 1;
+		frames(3);
+		pad[1][0] = 0;
+		frames(1);
+		check_tt(1, 45, "deck 2 at 1/8, d-pad right 3 frames (45.0)");
+		check_tt(0, 52 - 60 - 15, "deck 1 unmoved at 8/8");
+		spd[1] = 3'd0;
 
 		// keyboard: T dial 1 down, Y up twice; ' dial 7 up; a release is no step; X the pedal
 		key(8'h2C, 1);

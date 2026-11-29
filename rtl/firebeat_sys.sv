@@ -161,7 +161,7 @@ module firebeat_sys #(
     output logic signed [15:0] aud_l, aud_r,
     output logic         nv_wr,          // fb_board: the NVRAM file is stale
     output logic [21:0]  perf,           // fb_board's probe signals
-    output logic [51:0]  vprobe          // the display's and DDR3's (Firebeat.sv probe V), on clk
+    output logic [53:0]  vprobe          // the display's and DDR3's (Firebeat.sv probe V), the drive's requests to Main (H), on clk
 );
 
 localparam logic [26:0] FLASH_BASE = 27'h2000000;
@@ -442,6 +442,7 @@ logic [31:0] v_sd_lba;
 logic [5:0]  v_sd_blk_cnt;
 logic        v_sd_rd;
 
+logic hdd_rq, hdd_done;     // the probes: the drive's requests for sectors from Main, their ends
 generate if (POPN) begin : g_spu
 logic        x_req, x_we, x_ack, x_ata, x_mem, x_rf, dev_ack;
 logic [1:0]  x_be;
@@ -550,6 +551,7 @@ if (BM3) begin : g_hdd
         .have_disk(have), .total, .cyls, .heads, .spt,
         .rq, .rq_lba, .rq_n, .rq_done, .bw_we, .bw_a, .bw_d
     );
+    assign {hdd_rq, hdd_done} = {rq, rq_done};
 end else begin : g_dvd
     logic        rq, rq_done, bw_we, have, dnew;
     logic [31:0] rq_lba, toc_start;
@@ -576,6 +578,7 @@ end else begin : g_dvd
         .have_disc(have), .disc_new(dnew), .ntrk, .toc_a, .toc_start,
         .rq, .rq_lba, .rq_done, .bw_we, .bw_a, .bw_d
     );
+    assign {hdd_rq, hdd_done} = {rq, rq_done};
 end
 
 // the drive's microsecond: 66.667 clocks, 66, 67, 67
@@ -640,6 +643,7 @@ assign {s_w_req, s_w_we, s_w_addr, s_w_be, s_w_wdata, dp_rd, dp_irq, v_sd_lba, v
 assign aud_l = b_aud_l;
 assign aud_r = b_aud_r;
 assign {rf_main_l, rf_main_r, rf_send_l, rf_send_r, rf_out_l, rf_out_r, rf_sample} = '0;
+assign {hdd_rq, hdd_done} = 2'b00;
 end endgenerate
 
 // the word port: the upload's, the board's or the SPU's, a request at a time in that order
@@ -811,7 +815,7 @@ endgenerate
 assign d_write[3] = 1'b0;
 assign d_wdata[3] = 32'd0;
 assign d_wdata_hi[3] = 32'd0;
-fb_gcu_disp #(.KBM(KBM), .VCLK(BM3)) u_disp (
+fb_gcu_disp #(.KBM(KBM), .VCLK(BM3), .LBASE(BM3)) u_disp (
     .clk, .clk_v(clk_vid), .reset(ddr_rst), .test(test_pic), .screen, .flip,
     .b_crtc(gd2_crtc), .b_layer(gd2_layer), .b_alpha(gd2_alpha), .b_x(gd2_x), .b_y(gd2_y), .b_w(gd2_w),
     .b_h(gd2_h), .b_base(gd2_base), .b_6c(gd2_6c),
@@ -839,6 +843,6 @@ always_ff @(posedge clk) begin
     v_dhit <= vm_write && vm_waitn && (v_o0 < 24'h78000 || v_o1 < 24'h78000);
     v_drow <= (v_o0 < 24'h78000) ? v_o0[19:10] : v_o1[19:10];
 end
-assign vprobe = {v_drow, v_dhit, DDRAM_BUSY, v_base[0], v_rwait, v_build, v_late, v_lstart, v_row};
+assign vprobe = {hdd_done, hdd_rq, v_drow, v_dhit, DDRAM_BUSY, v_base[0], v_rwait, v_build, v_late, v_lstart, v_row};
 
 endmodule

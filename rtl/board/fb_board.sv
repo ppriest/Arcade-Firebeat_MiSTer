@@ -439,9 +439,11 @@ logic [7:0] midi_q;
 // row's transfer still ran would send that row's remaining words to the new address. Held here in
 // B_IDLE, not in the shell: the DMA's own GCU path needs the bus idle.
 wire u_gcu_wait = dma_busy && (decode(u_addr) == D_GCU || decode(u_addr) == D_GCU2);
+logic [1:0] sens_rd;   // the probes (bm3): a CPU read of IO1/IO2, of IO3/IO4
 always_ff @(posedge clk) begin
     mon_v <= 1'b0;
     ln_go <= 1'b0;
+    sens_rd <= 2'b00;
     case (bs)
     B_IDLE:
         if (b_req || (u_req && !u_gcu_wait)) begin
@@ -461,6 +463,9 @@ always_ff @(posedge clk) begin
         D_CAB: begin r_rdata <= (r_addr[4:2] == 3'd0) ? {cabinet_info, 28'h0} : 32'h0; bs <= B_DONE; end
         D_SENS: begin
             // halfwords: offset = (address - 0x7D000340) / 2
+            if (!r_we) begin
+                sens_rd <= {r_addr[4:2] == 3'd1, r_addr[4:2] == 3'd0};
+            end
             if (BM3)
                 r_rdata <= {(r_addr[4:2] == 3'd2) ? 16'h0 : bm3_sens[{r_addr[4:2], 1'b0}] | 16'h0100,
                             bm3_sens[{r_addr[4:2], 1'b1}] | 16'h0100};
@@ -800,8 +805,10 @@ fb_gcu #(.NG(2), .VBASE2(32'h3200_0000)) u_eng (
 );
 assign perf[4:3] = ~e_ready;
 end else begin : g_no_gcu2
-// perf[17:16]: kbm's GCU 1 depth; here a command word reaching a port, and one from the DMA
-assign {perf[21:18], perf[4], perf[1]} = '0;
+// perf[17:16]: kbm's GCU 1 depth; here a command word reaching a port, and one from the DMA;
+// perf[19:18] a CPU read of the sensor halfwords IO1/IO2 (bm3 P1's keys), of IO3/IO4 (P2's)
+assign {perf[21:20], perf[4], perf[1]} = '0;
+assign perf[19:18] = sens_rd;
 assign perf[17:16] = {s_dmacmd, s_cmdw};
 // perf[6]: kbm's GCU 1 port write held; here the frame register write waiting for the engine
 assign {perf[15:10], perf[6], perf[3], perf[2], perf[0]} = {s_depth, s_frhold, s_full, s_mwait, s_busy};

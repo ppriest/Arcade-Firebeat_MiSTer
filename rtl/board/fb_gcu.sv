@@ -16,9 +16,11 @@
 // An object reads a source row (at most 512 pixels) into SB, four copies so that four scaled
 // columns are read a clock, and builds the destination a beat (four pixels) a clock in chunks of
 // 128 beats in DB, reading the destination into DR first only when it blends. A beat is built as
-// soon as the SB and DR beats it needs have landed, so drawing follows the read. A row's write is
-// held until the next row's source read is on the port, unless that read covers the beats written
-// (the port serves a master's commands in order, so the read would see VRAM before the write); transparent and clipped
+// soon as the SB and DR beats it needs have landed, so drawing follows the read. DB has two banks:
+// every chunk but an object's last is held, and written from its bank once the next chunk's reads
+// are on the port, while that chunk is built in the other bank. A read is never offered while a
+// write runs, and a held write goes first when the next read covers its beats (the port serves a
+// master's commands in order, so the read would see VRAM before the write); transparent and clipped
 // pixels are written with byte enables off, and only the beats from the first to the last drawn
 // one. A source row is read again only when it changes or when the rows drawn since overlapped it.
 // A character builds its 8 pixels a row in DB, a pixel a clock. Queued VRAM words are gathered in
@@ -132,15 +134,18 @@ for (gs = 0; gs < 4; gs++) begin : g_sb
 end
 endgenerate
 
+// DB has two banks: a chunk is built in bank bb while the other's is written (an object's held write)
+logic        bb;
+wire         hb = !bb;
 logic [3:0]  dbf_we;
-logic [6:0]  dbf_wa;
+logic [7:0]  dbf_wa;
 logic [15:0] dbf_wd [4];
-logic [6:0]  db_ra;
+logic [7:0]  db_ra;
 logic [15:0] dbq [4];
 genvar gf;
 generate
 for (gf = 0; gf < 4; gf++) begin : g_dbf
-    logic [15:0] mem [128];
+    logic [15:0] mem [256];
     always_ff @(posedge clk) begin
         if (dbf_we[gf]) mem[dbf_wa] <= dbf_wd[gf];
         dbq[gf] <= mem[db_ra];
@@ -157,9 +162,9 @@ always_ff @(posedge clk) begin : g_dr
     drq <= mem[dr_ra];
 end
 
-logic [3:0]  db_be [128];               // fields written this chunk
-logic        tr_any;                    // a field written: tr_lo..tr_hi the beats holding them
-logic [6:0]  tr_lo, tr_hi;
+logic [3:0]  db_be [2][128];            // fields written in each bank's chunk
+logic [1:0]  tr_any;                    // a field written: tr_lo..tr_hi the beats holding them
+logic [6:0]  tr_lo [2], tr_hi [2];
 
 // a beat's four pixel enables (pixel q) as the byte enables of its fields (field q ^ 1)
 function automatic logic [7:0] pm2be(input logic [3:0] m);
@@ -244,11 +249,12 @@ logic        wr_go;
 logic [21:0] wr_b0;
 logic [8:0]  wr_n;
 logic        wr_db;
+logic        wr_bk0;                    // DB's bank
 logic [6:0]  wr_o0;
 logic [63:0] wr_pat;
 logic [7:0]  wr_bf, wr_bl;
 
-logic        wr_on, wr_prime, wr_src, wr_kill;
+logic        wr_on, wr_prime, wr_src, wr_kill, wr_bk;
 logic [21:0] wr_b;
 logic [8:0]  wr_left, wr_t, wr_cb, wr_n_m1;
 logic [7:0]  wr_bl_left;
@@ -281,7 +287,7 @@ always_ff @(posedge clk) begin
     if (wr_go) begin
         logic [8:0] cb;
         cb = burst_of(wr_n, wr_b0);
-        wr_on <= 1'b1; wr_prime <= 1'b1; wr_src <= wr_db;
+        wr_on <= 1'b1; wr_prime <= 1'b1; wr_src <= wr_db; wr_bk <= wr_bk0;
         wr_b <= wr_b0; wr_left <= wr_n; wr_t <= 9'd0; wr_o <= wr_o0; wr_n_m1 <= wr_n - 9'd1;
         wr_cb <= cb;
         wr_bl_left <= cb[7:0];
@@ -299,7 +305,7 @@ end
 logic [7:0] wr_be;
 always_comb begin
     if (wr_kill) wr_be = 8'h00;
-    else if (wr_src) wr_be = pm2be({db_be[wr_o][2], db_be[wr_o][3], db_be[wr_o][0], db_be[wr_o][1]});
+    else if (wr_src) wr_be = pm2be({db_be[wr_bk][wr_o][2], db_be[wr_bk][wr_o][3], db_be[wr_bk][wr_o][0], db_be[wr_bk][wr_o][1]});
     else begin
         wr_be = 8'hFF;
         if (wr_t == 9'd0) wr_be = wr_be & wr_pf;
@@ -449,7 +455,7 @@ always_comb begin
         px_p[q] = 10'(o_s[1:0]) + 10'(u[14:6]);
         sb_ra[q] = px_p[q][9:2];
     end
-    db_ra = wr_acc ? wr_o + 7'd1 : wr_o;
+    db_ra = {wr_bk, wr_acc ? wr_o + 7'd1 : wr_o};
     dr_ra = o_ob;
 end
 
@@ -471,7 +477,7 @@ always_comb begin
     dr_we = m_rvalid && rd_d == D_DB;
     dr_wa = rd_wi[6:0];
     dr_wd = {m_rdata_hi, m_rdata};
-    dbf_we = p3_v ? p3_we : 4'b0000; dbf_wa = p3_db;
+    dbf_we = p3_v ? p3_we : 4'b0000; dbf_wa = {bb, p3_db};
     dbf_wd = p3_px;
 end
 
@@ -520,14 +526,14 @@ always_ff @(posedge clk) begin
 
     // stage 3: the write (the field RAMs above), its enables and the beats written
     if (p3_v && p3_we != 4'd0) begin
-        db_be[p3_db] <= db_be[p3_db] | p3_we;
-        if (!tr_any || p3_db < tr_lo) tr_lo <= p3_db;
-        if (!tr_any || p3_db > tr_hi) tr_hi <= p3_db;
-        tr_any <= 1'b1;
+        db_be[bb][p3_db] <= db_be[bb][p3_db] | p3_we;
+        if (!tr_any[bb] || p3_db < tr_lo[bb]) tr_lo[bb] <= p3_db;
+        if (!tr_any[bb] || p3_db > tr_hi[bb]) tr_hi[bb] <= p3_db;
+        tr_any[bb] <= 1'b1;
     end
     if (be_clr) begin
-        for (int i = 0; i < 128; i++) db_be[i] <= 4'd0;
-        tr_any <= 1'b0;
+        for (int i = 0; i < 128; i++) db_be[bb][i] <= 4'd0;
+        tr_any[bb] <= 1'b0;
     end
     if (reset) begin p2_v <= 1'b0; p3_v <= 1'b0; end
 end
@@ -593,8 +599,8 @@ always_ff @(posedge clk) begin
     end
     S_VFL:
         if (!wv_v && !p3_v) begin
-            wr_go <= 1'b1; wr_b0 <= wv_b0 + 22'(tr_lo); wr_n <= 9'(tr_hi - tr_lo) + 9'd1;
-            wr_db <= 1'b1; wr_o0 <= tr_lo;
+            wr_go <= 1'b1; wr_b0 <= wv_b0 + 22'(tr_lo[bb]); wr_n <= 9'(tr_hi[bb] - tr_lo[bb]) + 9'd1;
+            wr_db <= 1'b1; wr_bk0 <= bb; wr_o0 <= tr_lo[bb];
             ret <= hq_v ? S_DEC : S_IDLE; st <= S_WAIT;
         end
     S_WAIT: if (!rd_go && !wr_go && !rd_busy && !wr_busy) st <= ret;
@@ -733,7 +739,7 @@ always_ff @(posedge clk) begin
         st <= S_OROW;
     end
     // a destination row: its source row into SB, unless SB holds it already
-    S_OROW: begin
+    S_OROW: if (!wr_busy && !wr_go) begin
         logic [31:0] py, si, off;
         logic [9:0]  ns;
         logic [8:0]  rn;
@@ -748,15 +754,15 @@ always_ff @(posedge clk) begin
         o_ub <= o_xf ? 32'(o_umax) + off : 32'd0 - off;
         rn = 9'((11'(si[1:0]) + 11'(ns) + 11'd3) >> 2);
         // the held write's beats against the read's (a read past the top of VRAM counts as overlapping)
-        wlo = 23'(o_b0[21:0]) + 23'(tr_lo);
-        whi = 23'(o_b0[21:0]) + 23'(tr_hi);
+        wlo = 23'(o_b0[21:0]) + 23'(tr_lo[hb]);
+        whi = 23'(o_b0[21:0]) + 23'(tr_hi[hb]);
         rlo = {1'b0, si[23:2]};
         rhi = rlo + 23'(rn) - 23'd1;
         rd_need = !(o_sbok && si == o_si);
         if (o_wdef && rd_need && (rhi[22] || !(rhi < wlo || rlo > whi))) begin
             // the read would see VRAM before the write: write first, then come back
-            wr_go <= 1'b1; wr_b0 <= 22'(o_b0 + 30'(tr_lo)); wr_n <= 9'(tr_hi - tr_lo) + 9'd1;
-            wr_db <= 1'b1; wr_o0 <= tr_lo;
+            wr_go <= 1'b1; wr_b0 <= 22'(o_b0 + 30'(tr_lo[hb])); wr_n <= 9'(tr_hi[hb] - tr_lo[hb]) + 9'd1;
+            wr_db <= 1'b1; wr_bk0 <= hb; wr_o0 <= tr_lo[hb];
             o_wdef <= 1'b0;
             ret <= S_OROW; st <= S_WAIT;
         end else begin
@@ -783,13 +789,13 @@ always_ff @(posedge clk) begin
         e = 10'(o_d[1:0]) + n - 10'd1;
         // the held write against this read (an object wider than a VRAM row reaches the next row; a
         // read past the top of VRAM counts as overlapping): if they meet, the write goes first
-        wlo = 23'(o_b0[21:0]) + 23'(tr_lo);
-        whi = 23'(o_b0[21:0]) + 23'(tr_hi);
+        wlo = 23'(o_b0[21:0]) + 23'(tr_lo[hb]);
+        whi = 23'(o_b0[21:0]) + 23'(tr_hi[hb]);
         rlo = {1'b0, o_d[23:2]};
         rhi = rlo + 23'(e[9:2]);
         if (o_wdef && o_bl != 2'd0 && (rhi[22] || !(rhi < wlo || rlo > whi))) begin
-            wr_go <= 1'b1; wr_b0 <= 22'(o_b0 + 30'(tr_lo)); wr_n <= 9'(tr_hi - tr_lo) + 9'd1;
-            wr_db <= 1'b1; wr_o0 <= tr_lo;
+            wr_go <= 1'b1; wr_b0 <= 22'(o_b0 + 30'(tr_lo[hb])); wr_n <= 9'(tr_hi[hb] - tr_lo[hb]) + 9'd1;
+            wr_db <= 1'b1; wr_bk0 <= hb; wr_o0 <= tr_lo[hb];
             o_wdef <= 1'b0;
         end else begin
             o_n <= n;
@@ -811,16 +817,12 @@ always_ff @(posedge clk) begin
             o_b0 <= o_b0n; be_clr <= 1'b1;
             st <= S_OPX;
         end else if (!rd_go && rd_iss == 9'd0) begin
-            wr_go <= 1'b1; wr_b0 <= 22'(o_b0 + 30'(tr_lo)); wr_n <= 9'(tr_hi - tr_lo) + 9'd1;
-            wr_db <= 1'b1; wr_o0 <= tr_lo;
+            wr_go <= 1'b1; wr_b0 <= 22'(o_b0 + 30'(tr_lo[hb])); wr_n <= 9'(tr_hi[hb] - tr_lo[hb]) + 9'd1;
+            wr_db <= 1'b1; wr_bk0 <= hb; wr_o0 <= tr_lo[hb];
             o_wdef <= 1'b0;
-            st <= S_OBG;
+            o_b0 <= o_b0n; be_clr <= 1'b1;
+            st <= S_OPX;
         end
-    // the chunk is built in DB once the held write has read it out
-    S_OBG: if (!wr_busy && !wr_go) begin
-        o_b0 <= o_b0n; be_clr <= 1'b1;
-        st <= S_OPX;
-    end
     S_OPX: if (opx_ok) begin
         logic [29:0] b;
         b = o_b0 + 30'(o_ob);
@@ -837,12 +839,14 @@ always_ff @(posedge clk) begin
     end
     S_ODRN:
         if (pipe_empty && !rd_busy) begin
-            if (tr_any && o_k0 + 15'(o_n) == o_wd && o_j + 17'd1 != o_hd) begin
+            if (tr_any[bb] && !(o_k0 + 15'(o_n) == o_wd && o_j + 17'd1 == o_hd)) begin
                 o_wdef <= 1'b1;
+                bb <= !bb;
                 st <= S_OCHN;
-            end else if (tr_any) begin
-                wr_go <= 1'b1; wr_b0 <= 22'(o_b0 + 30'(tr_lo)); wr_n <= 9'(tr_hi - tr_lo) + 9'd1;
-                wr_db <= 1'b1; wr_o0 <= tr_lo;
+            end else if (wr_busy || wr_go) ;   // the previous chunk's write ends before anything follows
+            else if (tr_any[bb]) begin
+                wr_go <= 1'b1; wr_b0 <= 22'(o_b0 + 30'(tr_lo[bb])); wr_n <= 9'(tr_hi[bb] - tr_lo[bb]) + 9'd1;
+                wr_db <= 1'b1; wr_bk0 <= bb; wr_o0 <= tr_lo[bb];
                 ret <= S_OCHN; st <= S_WAIT;
             end else st <= S_OCHN;
         end
@@ -891,9 +895,9 @@ always_ff @(posedge clk) begin
     end
     S_CDRN:
         if (ch_v || p3_v) ;
-        else if (tr_any) begin
-            wr_go <= 1'b1; wr_b0 <= 22'(o_b0 + 30'(tr_lo)); wr_n <= 9'(tr_hi - tr_lo) + 9'd1;
-            wr_db <= 1'b1; wr_o0 <= tr_lo;
+        else if (tr_any[bb]) begin
+            wr_go <= 1'b1; wr_b0 <= 22'(o_b0 + 30'(tr_lo[bb])); wr_n <= 9'(tr_hi[bb] - tr_lo[bb]) + 9'd1;
+            wr_db <= 1'b1; wr_bk0 <= bb; wr_o0 <= tr_lo[bb];
             ret <= S_CNXT; st <= S_WAIT;
         end else st <= S_CNXT;
     S_CNXT: begin

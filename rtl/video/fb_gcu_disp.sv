@@ -18,7 +18,9 @@
 //
 // When registers take effect: the CRTC at the frame's wrap; the contexts, layer select, register
 // 0x6C and the visible area used for clipping as line 0 is fetched, at the start of the last line
-// (HACKS: MAME composes at vblank's start).
+// (HACKS: MAME composes at vblank's start). LBASE (bm3): the bases instead at every line, so a
+// base write the GCU held behind a late engine shows from the next line rather than a frame later,
+// when the game is already drawing into the buffer still shown (HACKS).
 //
 // test: the Phase 1 test picture instead of the registers: mode 1, one 512 x 384 context at VRAM 0.
 //
@@ -42,7 +44,8 @@
 module fb_gcu_disp #(
     parameter logic [31:0] BASE = 32'h3000_0000,
     parameter bit          KBM = 1'b0,
-    parameter bit          VCLK = 1'b0
+    parameter bit          VCLK = 1'b0,
+    parameter bit          LBASE = 1'b0
 ) (
     input  logic             clk,
     input  logic             clk_v,          // VCLK: the scan-out clock
@@ -322,6 +325,9 @@ always_ff @(posedge clk) begin
         n <= (stack && pl >= half) ? pl - half : pl;
         nb <= pn[0];
         ci <= '0;
+        if (LBASE) begin
+            l_base <= c_base;
+        end
         if (pn == 12'd0 || (stack && pn == half)) begin
             l_b <= use_b;
             l_layer <= c_layer;

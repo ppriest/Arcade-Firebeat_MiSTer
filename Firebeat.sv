@@ -67,7 +67,7 @@ wire       kbm_cw = status[71:70] == 2'd2;
 reg        en_disc = 1'b0;
 wire [15:0] rot_late;              // fb_rot16 late: the probes
 wire [21:0] perf;                  // fb_board's probe signals (firebeat_sys)
-wire [51:0] vprobe;                // the display's and DDR3's probe signals (firebeat_sys)
+wire [53:0] vprobe;                // the display's and DDR3's probe signals, the drive's requests (firebeat_sys)
 
 assign VIDEO_ARX = (!ar) ? (kbm_rot ? 12'd3 : kbm_both ? 12'd2 : 12'd4) : (ar - 1'd1);
 assign VIDEO_ARY = (!ar) ? (kbm_rot ? (kbm_both ? 12'd2 : 12'd4) : 12'd3) : 12'd0;
@@ -113,6 +113,10 @@ localparam CONF_STR = {
 	"-;",
 	"O[84:83],P1 deck,Auto,Analog,D-pad,Mouse;",
 	"O[86:85],P2 deck,Auto,Analog,D-pad,Mouse;",
+	// deck speed: the OSD's value + 5 is bm3_ctrl's (n/8, 0 for 8/8), so 63% is the default
+	"O[89:87],P1 deck speed,63%,75%,88%,100%,13%,25%,38%,50%;",
+	"O[92:90],P2 deck speed,63%,75%,88%,100%,13%,25%,38%,50%;",
+	"O[93],Center mode,Off,On;",
 `endif
 	"-;",
 	"O[82],Autosave,Off,On;",
@@ -350,12 +354,17 @@ wire       k_test = joy[6] | joy1[6] | key0[13], k_svc = joy[7] | joy1[7];
 // 9 Service, X P1's pedal, the dial keys.
 wire [31:0] bp1 = joy | key0, bp2 = joy1 | key1;
 wire [31:0] bpa = bp1 | bp2;
+// Center mode (bm3): the pads' keys 1-5 and Start swap sides, so pad 1 plays P2's keys beside P1's
+// deck; decks, pedals and the rest stay with their pad
+wire        bm3_ctr = BM3 && status[93];
+wire  [5:0] bm3_k1 = bm3_ctr ? bp2[9:4] : bp1[9:4];
+wire  [5:0] bm3_k2 = bm3_ctr ? bp1[9:4] : bp2[9:4];
 wire        bm3_pedal1, bm3_kb_b;
 wire  [9:0] bm3_tt[2];
 wire  [4:0] bm3_dial[7];
 bm3_ctrl u_bm3_ctrl (
 	.clk(clk_sys), .pad('{bp1, bp2}), .ana('{ana0, ana1}), .mouse(ps2_mouse),
-	.src('{status[84:83], status[86:85]}), .ps2_key, .tt(bm3_tt), .dial(bm3_dial), .kb_pedal(bm3_pedal1), .kb_b(bm3_kb_b)
+	.src('{status[84:83], status[86:85]}), .spd('{status[89:87] + 3'd5, status[92:90] + 3'd5}), .ps2_key, .tt(bm3_tt), .dial(bm3_dial), .kb_pedal(bm3_pedal1), .kb_b(bm3_kb_b)
 );
 wire [7:0] in0 = BM3 ? {2'b00, bp2[10], bp1[10] | bm3_pedal1, ~bm3_kb_b, ~svc_coin[1],
                         ~(bpa[13] | svc_coin[0]), ~bpa[12]}
@@ -379,7 +388,7 @@ wire [15:0] sensor[4] = '{{8'd0, {2{bar[2]}}, {3{bar[1]}}, {3{bar[0]}}},
                           16'd0};
 // BM3's sensor words (firebeat_bm3_state::sensor_r): IO1-IO4, 4 unread, the turntables' bits 9-8
 // and 7-0 (P1, P2), the effect dials 1-7
-wire [15:0] bm3_sens[16] = '{16'h003F & ~{10'd0, bp1[9:4]}, {15'd0, ~bpa[11]}, 16'h003F & ~{10'd0, bp2[9:4]}, 16'hFFFF,
+wire [15:0] bm3_sens[16] = '{16'h003F & ~{10'd0, bm3_k1}, {15'd0, ~bpa[11]}, 16'h003F & ~{10'd0, bm3_k2}, 16'hFFFF,
                              16'd0, {14'd0, bm3_tt[0][9:8]}, {8'd0, bm3_tt[0][7:0]},
                              {14'd0, bm3_tt[1][9:8]}, {8'd0, bm3_tt[1][7:0]},
                              {11'd0, bm3_dial[0]}, {11'd0, bm3_dial[1]}, {11'd0, bm3_dial[2]}, {11'd0, bm3_dial[3]},
@@ -720,6 +729,71 @@ issp_probe #(.INSTANCE_ID("V"), .PROBE_W(313), .SOURCE_W(1)) u_probe_v (
 issp_probe #(.INSTANCE_ID("E"), .PROBE_W(263), .SOURCE_W(1)) u_probe_e (
 	.clk(clk_sys),
 	.probe({ev_fr, ev_n, ev}),
+	.source()
+);
+
+// probe H (fields_H): what holds a game frame back, and lost keys. Since K's source 0: frames whose
+// context 0 base differs from the frame before (the game showed a new picture) and the longest run
+// of frames without one; the hard disk's requests to Main, the longest from request to done, the
+// most clocks a frame with one pending, and the last frame's requests and pending clocks; per
+// player, key-down edges, presses no read of the player's sensor halfword saw (fb_inprobe), the
+// longest gap between those reads and the last frame's reads; then per player the shortest and
+// longest lost press and those under 2^18 clocks. Clocks are clk_sys's.
+wire        h_rq   = vprobe[52];
+wire        h_done = vprobe[53];
+reg  [23:0] h_base;
+reg  [15:0] h_flips;
+reg  [7:0]  h_run, h_runmax;
+reg         h_pend;
+reg  [23:0] h_lat, h_latmax;
+reg  [19:0] h_nrq;
+reg  [20:0] h_pc, h_pcmax, h_lpc;
+reg  [7:0]  h_frq, h_lrq;
+always @(posedge clk_sys) begin
+	if (h_rq) begin
+		h_pend <= 1'b1;
+		h_lat <= 24'd0;
+		if (h_nrq != 20'hFFFFF) h_nrq <= h_nrq + 1'd1;
+		if (h_frq != 8'hFF) h_frq <= h_frq + 1'd1;
+	end else if (h_pend) begin
+		if (h_lat != 24'hFFFFFF) h_lat <= h_lat + 1'd1;
+		if (h_pc != 21'h1FFFFF) h_pc <= h_pc + 1'd1;
+	end
+	if (h_done) begin
+		h_pend <= 1'b0;
+		if (h_lat > h_latmax) h_latmax <= h_lat;
+	end
+	if (k_frame) begin
+		h_base <= v_base0;
+		if (v_base0 != h_base) begin
+			if (h_flips != 16'hFFFF) h_flips <= h_flips + 1'd1;
+			h_run <= 8'd0;
+		end else begin
+			if (h_run != 8'hFF) h_run <= h_run + 1'd1;
+			if (h_run + 1'd1 > h_runmax) h_runmax <= h_run + 1'd1;
+		end
+		{h_lpc, h_lrq} <= {h_pc, h_frq};
+		if (h_pc > h_pcmax) h_pcmax <= h_pc;
+		h_pc <= 21'd0;
+		h_frq <= 8'd0;
+	end
+	if (issp_src[0]) {h_flips, h_runmax, h_latmax, h_nrq, h_pcmax} <= '0;
+end
+wire [15:0] i_press1, i_lost1, i_press2, i_lost2;
+wire [25:0] i_gap1, i_gap2;
+wire [9:0]  i_rd1, i_rd2;
+wire [20:0] i_lmin1, i_lmax1, i_lmin2, i_lmax2;
+wire [7:0]  i_short1, i_short2;
+fb_inprobe u_inp1 (.clk(clk_sys), .clear(issp_src[0]), .frame(k_frame), .keys(bm3_k1), .rd(perf[18]),
+                   .press(i_press1), .lost(i_lost1), .gap_max(i_gap1), .l_reads(i_rd1),
+                   .l_min(i_lmin1), .l_max(i_lmax1), .l_short(i_short1));
+fb_inprobe u_inp2 (.clk(clk_sys), .clear(issp_src[0]), .frame(k_frame), .keys(bm3_k2), .rd(perf[19]),
+                   .press(i_press2), .lost(i_lost2), .gap_max(i_gap2), .l_reads(i_rd2),
+                   .l_min(i_lmin2), .l_max(i_lmax2), .l_short(i_short2));
+issp_probe #(.INSTANCE_ID("H"), .PROBE_W(354), .SOURCE_W(1)) u_probe_h (
+	.clk(clk_sys),
+	.probe({i_short2, i_lmax2, i_lmin2, i_short1, i_lmax1, i_lmin1, i_rd2, i_gap2, i_lost2, i_press2, i_rd1, i_gap1, i_lost1, i_press1,
+	        h_lrq, h_lpc, h_pcmax, h_latmax, h_nrq, h_runmax, h_flips}),
 	.source()
 );
 `endif

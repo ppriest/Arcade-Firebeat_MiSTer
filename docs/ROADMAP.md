@@ -801,6 +801,30 @@ sector buffer and FIFOs, beside 110 free.
    +0.346, +0.662, hold +0.442, +0.428, +0.350. Cost: ppp11-win21357's replayed fill latency
    12.77 -> 13.71 clocks, its work 89.3% -> 90.7% of a frame (sdram_tb). LogicLock regions are not
    in Quartus Lite's licence (the fitter drops them), so `dq_in2` is still placed freely.
+   Skipped frames and flicker (user report, Translucent on). Probe H (64e6b76, f1a126e): pictures
+   flipped, the SPU's hard disk requests and latency, key presses no CPU read saw
+   (`fb_inprobe`). On `Firebeat_bm3_stp_30000007`, attract, 1,199 frames: a new picture in 1,014
+   (up to 3 frames in a row without), the CPU held in 343, the busiest frame's engine 1,110,016
+   clocks (97%). `gcu_tb +prof` on bm3-vram7500: 39.5% of the engine's clocks waited for a chunk's
+   write to drain before the next was built. DB in two banks (c13c651): the clocks above fall
+   13-33% on every window, 0 pixels differ where MAME matched, the rest byte-equal to before.
+   `Firebeat_bm3_stp_30000008` (seed 5, every clock met), attract, 1,200 frames: a new picture in
+   all 1,200, the CPU never held, the busiest frame 717,801 (63%); "much better" (user). In play
+   (menus and a song, P1): bm3 11,223 frames, bm3final with Translucent 8,290 frames. Frames
+   without a new picture 806 and 264, all but 8 of them with no GCU command (the game drew
+   nothing); the CPU held in 1 and 0 frames; the busiest frame 855,100 and 829,967 clocks; hard
+   disk requests at most 1,359,060 and 5,798,913 clocks; presses 344 and 336, lost 5 and 6, the
+   keys read once a frame, the longest gap between reads 0.98 and 0.99 frames. A lost press went
+   down and up between two reads: bounce or a tap under a frame, not told apart.
+   Bottom of the picture flickering on `Firebeat_bm3_stp_30000009` (67ed7ed, same GCU and display
+   RTL as 30000008; user), bm3final attract, 1,200 frames: probe E 79 frames whose bottom third
+   jumped by over 16,384 black pixels; in the last, the engine's first write into the shown
+   context's row 0 came with the beam at row 386 (`e_dwrow`, `e_dwdst`): the flip, held behind a
+   busy engine (engine busy at 1,196 of 1,200 vblanks), landed mid-frame, the display kept the old
+   buffer to the next frame, and the game's clear of it overtook the beam. The display now takes
+   the bases at every line (03a012f, HACKS). `Firebeat_bm3_stp_30000010` (seed 5, every clock met),
+   bm3final attract, 2,399 frames: 2 events, both whole-screen fades; "looks fixed" (user).
+   Unexplained: probe H once read a lost P1 press of length 0 with no press counted, nobody playing.
 9. **The floppy drive** (approved; replaces decision C). The extend board's FDC37C665GT and a
    3.5" HD drive hold bm3's player data (F:1430-1433, interrupt on IRQ1 through the extend board's
    enable bit 2, F:1405-1412). MAME leaves the controller's DMA request unconnected, so the game

@@ -6,7 +6,8 @@
 // both screens' (the second reading the model's second VRAM), for its late lines.
 
 module tb_gcu #(
-    parameter bit BYP = 1'b0           // fb_gcu_shell BYP (-GBYP=1)
+    parameter bit BYP = 1'b0,          // fb_gcu_shell BYP (-GBYP=1)
+    parameter bit LBASE = 1'b0         // fb_gcu_disp LBASE (-GLBASE=1)
 ) (
     input  logic         clk,
     input  logic         reset,         // the GCU's
@@ -65,7 +66,7 @@ logic [15:0]      layer, reg_6c;
 logic [3:0][15:0] fr_alpha, fr_x, fr_y, fr_w, fr_h;
 logic [3:0][31:0] fr_base;
 
-fb_gcu_disp #(.KBM(1'b1)) u_disp (
+fb_gcu_disp #(.KBM(1'b1), .LBASE(LBASE)) u_disp (
     .clk, .clk_v(clk), .reset(por || !scan), .test(1'b0), .flip(1'b0), .screen(stacked ? 2'd2 : 2'd0),
     .b_crtc(crtc), .b_layer(layer), .b_alpha(fr_alpha), .b_x(fr_x), .b_y(fr_y), .b_w(fr_w), .b_h(fr_h),
     .b_base(fr_base), .b_6c(reg_6c),

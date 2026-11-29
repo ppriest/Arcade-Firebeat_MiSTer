@@ -27,6 +27,13 @@ with Quartus Prime 17.0.2 Lite for the DE10-nano.
 
 ## History
 
+**20261129**
+* Beatmania III: `Arcade-Firebeat_bm3_20261129.rbf`
+  * Intro/title flicker and skipped frames fixed
+  * P1 and P2 deck speed on the OSD, 63% by default
+  * Center mode on the OSD: P2's keys and Start play as P1's, the pedals stay separate
+  * Raw CD images: the `chdman extractcd` command and the MODE1_RAW requirement are under Requirements
+
 **20261122**
 * **Beta** Added: Beatmania III, Append Core Remix, 6th Mix, 7th Mix and The Final, `Arcade-Firebeat_bm3_*.rbf`
   * There is some graphical flickering on the itnro/title for a couple of the games I still need to fix
@@ -59,7 +66,17 @@ with Quartus Prime 17.0.2 Lite for the DE10-nano.
 
 * A 128 MB SDRAM module is required (technically 64MB is enough for PPP, but Pop'n Music and Keyboardmania needs 128MB)
 
-* Raw `.bin` images (from `chdman extractcd`) should work with the standard Main.
+* Raw `.bin` images (from `chdman extractcd`) should work with the standard Main, for example:
+
+  ```
+  chdman extractcd -i gcc01jca01.chd -o gcc01jca01.cue -ob gcc01jca01.bin
+  ```
+
+  The core reads 2352-byte frames, so this only works for a disc whose track is `MODE1_RAW`
+  (`chdman info` shows the track type). The Beatmania III program discs are. For a
+  `MODE1` (2048-byte) track, chdman writes 2048-byte sectors, which the core cannot read; use the
+  CHD with `MiSTer_Firebeat` instead.
+
 CHDs need `MiSTer_Firebeat`, a Main_MiSTer build with CHD support for Firebeat, from the latest `releases/MiSTer_Firebeat_*.zip` (Beatmania III's hard disk CHDs need 20261121 or later). Upload it as `MiSTer_Firebeat` in the root of the SDCard and add to `MiSTer.ini`:
 
 ```
@@ -382,6 +399,12 @@ Each player's turntable comes from the stick, the d-pad or the mouse, chosen wit
 | D-pad | the d-pad, or the stick pushed past half way, turns it |
 | Mouse | the mouse's left-right movement; the d-pad turns it |
 
+**P1 deck speed** and **P2 deck speed** scale all of a deck's movement, from 100% down to 13% in
+eighths; 63% by default.
+
+**Center mode** swaps the two pads' keys 1-5 and Start between the players, so one pad plays with
+P1's deck and P2's keys. Decks, pedals and the other buttons stay with their own pad.
+
 I haven't tried one of the many PSX/PS2-era official or unofficial Betamania III or Betamania IIDX controllers. The USB ones should just work for the keys, but I've yet to ascertain whether the deck will require tweaking. SNAC support is not there for these as I don't have one.
 
 Keyboard: X is player 1's pedal; the cabinet's A and B buttons for the Service mode are mapped to 0 and Minus.
@@ -521,7 +544,7 @@ The 20261114 release builds (fitted on that date); block counts and extents per 
 
 ![Firebeat_kbm floorplan](docs/floorplan/Firebeat_kbm.png)
 
-`Firebeat_bm3` (the 20261122 release, fitted on that date), `e57ef33`, seed 2 ([groups](docs/floorplan/Firebeat_bm3_groups.md)):
+`Firebeat_bm3` (the 20261129 release, fitted on that date), `c529a37`, seed 2 ([groups](docs/floorplan/Firebeat_bm3_groups.md)):
 
 ![Firebeat_bm3 floorplan](docs/floorplan/Firebeat_bm3.png)
 
@@ -586,19 +609,19 @@ DE10-nano's Cyclone V 5CSEBA6, speed grade 7, every clock positive (`clk_sys` +0
 
 87% of ALMs.
 
-`Firebeat_bm3` revision at `e57ef33` (the 20261122 release), fitter seed 2, every clock positive
-(`clk_sys` +1.872 ns, `clk_mem` +0.603 ns, HDMI +0.395 ns; hold +0.217 ns at worst):
+`Firebeat_bm3` revision at `c529a37` (the 20261129 release), fitter seed 2, every clock positive
+(`clk_sys` +1.073 ns, `clk_mem` +0.651 ns, HDMI +0.004 ns; hold +0.237 ns at worst):
 
 | resource | used | available |
 | --- | --- | --- |
-| Logic (ALMs) | 36,113 | 41,910 |
-| Registers | 37,101 | |
-| Block memory bits | 3,712,113 | 5,662,720 |
+| Logic (ALMs) | 36,716 | 41,910 |
+| Registers | 37,586 | |
+| Block memory bits | 3,720,305 | 5,662,720 |
 | RAM blocks | 502 | 553 |
 | DSP blocks | 54 | 112 |
 | PLLs | 4 | 6 |
 
-86% of ALMs.
+88% of ALMs.
 
 ## AI Attestation
 

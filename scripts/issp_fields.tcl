@@ -114,6 +114,36 @@ set fields_E {
     {e_frame          247 262 dec}
 }
 
+# H (bm3 stp, Firebeat.sv): since K's source 0, frames with a new context 0 base (a new picture) and
+# the longest run without; the hard disk's requests to Main, the longest request-to-done, the most
+# pending clocks in a frame, the last frame's pending clocks and requests; per player (1, 2): key-down
+# edges, presses no read of the sensor halfword saw, the longest gap between reads, the last frame's
+# reads; then per player the shortest and longest lost press and those under 2^18 clocks. Clocks are
+# clk_sys's.
+set fields_H {
+    {h_flips            0  15 dec}
+    {h_runmax          16  23 dec}
+    {h_nrq             24  43 dec}
+    {h_latmax          44  67 dec}
+    {h_pcmax           68  88 dec}
+    {h_lpc             89 109 dec}
+    {h_lrq            110 117 dec}
+    {i_press1         118 133 dec}
+    {i_lost1          134 149 dec}
+    {i_gap1           150 175 dec}
+    {i_rd1            176 185 dec}
+    {i_press2         186 201 dec}
+    {i_lost2          202 217 dec}
+    {i_gap2           218 243 dec}
+    {i_rd2            244 253 dec}
+    {i_lmin1          254 274 dec}
+    {i_lmax1          275 295 dec}
+    {i_short1         296 303 dec}
+    {i_lmin2          304 324 dec}
+    {i_lmax2          325 345 dec}
+    {i_short2         346 353 dec}
+}
+
 # L (bm3 stp): the floppy event log in fb_floppy; the source picks the entry, wp is the next write
 set fields_L {
     {payload          0  15 hex}

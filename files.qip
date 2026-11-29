@@ -7,6 +7,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/video/fb_pix_cdc.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/bringup/pattern_writer.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/bringup/mem_check.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/debug/issp_probe.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/debug/fb_inprobe.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/cpu/ppc403/sharc2_lutram.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/cpu/ppc403/ppc403_core.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/board/fb_cache.sv

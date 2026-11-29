@@ -9,6 +9,8 @@
 //   1 Analog  the stick absolutely over its whole range; the d-pad turns it
 //   2 D-pad   the d-pad, and the stick past half way, turn it
 //   3 Mouse   the mouse's X counts, one to one; the d-pad turns it
+// Each deck's speed (OSD) scales all of its motion by k/8, k 1-8 (0 on the OSD is 8): the step is
+// kept in eighths of a count, the fraction carried to the next frame.
 // While the pad's Effect button is held its deck stands still and its d-pad turns the program
 // dials instead: Up/Down setting A's (dial 3), Right/Left setting B's (dial 7), a step a press.
 // Keyboard: X player 1's pedal (MAME's P1 Foot), Minus the B button (MAME's Service 3); two keys a dial, down and up: 1 T Y, 2 U I,
@@ -23,6 +25,7 @@ module bm3_ctrl #(
 	input        [15:0] ana [2],        // hps_io joystick_l_analog: X [7:0], -127..127
 	input        [24:0] mouse,          // hps_io ps2_mouse: [24] toggles a packet, [4] X sign, [15:8] X
 	input         [1:0] src [2],        // OSD deck source per player
+	input         [2:0] spd [2],        // OSD deck speed per player: 0 8/8, n n/8
 	input        [10:0] ps2_key,
 	output logic  [9:0] tt [2] = '{10'd0, 10'd0},
 	output logic  [4:0] dial [7] = '{5'd0, 5'd0, 5'd0, 5'd0, 5'd0, 5'd0, 5'd0},
@@ -120,11 +123,13 @@ end
 
 // the decks
 logic signed [7:0] a_prev [2] = '{8'sd0, 8'sd0};
+logic        [2:0] frac [2] = '{3'd0, 3'd0};      // eighths of a count not yet turned
 always_ff @(posedge clk) begin
 	if (tick) begin
 		for (int p = 0; p < 2; p++) begin
 			logic signed [7:0]  ax, tgt;
 			logic signed [10:0] step;
+			logic signed [13:0] sc;
 			logic               r, l, full, half, dz;
 			ax   = $signed(ana[p][7:0]);
 			full = ax >= 8'sd112 || ax <= -8'sd112;
@@ -169,8 +174,25 @@ always_ff @(posedge clk) begin
 			end
 			step = step + {{3{tgt[7]}}, tgt} - {{3{a_prev[p][7]}}, a_prev[p]};
 			a_prev[p] <= tgt;
+			// step * k / 8, k = spd or 8 for 0, by shifts and adds
+			sc = {11'd0, frac[p]};
+			if (spd[p] == 3'd0) begin
+				sc = sc + ({{3{step[10]}}, step} <<< 3);
+			end
+			else begin
+				if (spd[p][0]) begin
+					sc = sc + {{3{step[10]}}, step};
+				end
+				if (spd[p][1]) begin
+					sc = sc + ({{3{step[10]}}, step} <<< 1);
+				end
+				if (spd[p][2]) begin
+					sc = sc + ({{3{step[10]}}, step} <<< 2);
+				end
+			end
 			if (!pad[p][15]) begin
-				tt[p] <= tt[p] + step[9:0];
+				tt[p] <= tt[p] + sc[12:3];
+				frac[p] <= sc[2:0];
 			end
 		end
 	end
