@@ -3,14 +3,17 @@
 // Beatmania III's turntables and effect dials (firebeat.cpp INPUT_PORTS bm3: TURNTABLE_P1/P2 a
 // 10-bit trackball X count, EFFECT1-7 5-bit dials, both wrapping), and the keys mame_keys leaves out.
 //
-// A deck's count from its OSD source (ROADMAP Phase 10 step 7, as the light-gun aim sources):
+// A deck's count from its OSD source (ROADMAP Phase 10 step 7, as the light-gun aim sources). As
+// the DJ-Main core (kyledlester): the stick is the left stick's X, and the d-pad's Up and Right count
+// up, Down and Left down; rev reverses both decks:
 //   0 Auto    the stick past a dead zone moves the platter absolutely, up to AMAX counts from
 //             rest; at full deflection it turns it at KEYSTEP a frame; the d-pad turns it
 //   1 Analog  the stick absolutely over its whole range; the d-pad turns it
 //   2 D-pad   the d-pad, and the stick past half way, turn it
 //   3 Mouse   the mouse's X counts, one to one; the d-pad turns it
-// Each deck's speed (OSD) scales all of its motion by k/8, k 1-8 (0 on the OSD is 8): the step is
-// kept in eighths of a count, the fraction carried to the next frame.
+// Each deck's speed (OSD) scales all of its motion by k/20, k 1-20 (5% steps): at the frame tick the
+// step times k joins acc, kept in twentieths of a count, and acc pays out a count a clock while it
+// holds 20 or more either way, the remainder carried to the next frame.
 // While the pad's Effect button is held its deck stands still and its d-pad turns the program
 // dials instead: Up/Down setting A's (dial 3), Right/Left setting B's (dial 7), a step a press.
 // Keyboard: X player 1's pedal (MAME's P1 Foot), Minus the B button (MAME's Service 3); two keys a dial, down and up: 1 T Y, 2 U I,
@@ -25,7 +28,8 @@ module bm3_ctrl #(
 	input        [15:0] ana [2],        // hps_io joystick_l_analog: X [7:0], -127..127
 	input        [24:0] mouse,          // hps_io ps2_mouse: [24] toggles a packet, [4] X sign, [15:8] X
 	input         [1:0] src [2],        // OSD deck source per player
-	input         [2:0] spd [2],        // OSD deck speed per player: 0 8/8, n n/8
+	input         [4:0] spd [2],        // OSD deck speed per player: k/20, k 1-20 (above 20 is 20)
+	input               rev,            // OSD deck direction: reversed
 	input        [10:0] ps2_key,
 	output logic  [9:0] tt [2] = '{10'd0, 10'd0},
 	output logic  [4:0] dial [7] = '{5'd0, 5'd0, 5'd0, 5'd0, 5'd0, 5'd0, 5'd0},
@@ -122,21 +126,28 @@ always_ff @(posedge clk) begin
 end
 
 // the decks
-logic signed [7:0] a_prev [2] = '{8'sd0, 8'sd0};
-logic        [2:0] frac [2] = '{3'd0, 3'd0};      // eighths of a count not yet turned
+logic signed [7:0]  a_prev [2] = '{8'sd0, 8'sd0};
+logic signed [15:0] acc [2] = '{16'sd0, 16'sd0};    // twentieths of a count not yet turned
+// a frame's step is taken at the tick, scaled the clock after (go1) and added to acc the next (go2)
+logic signed [10:0] step_r [2] = '{11'sd0, 11'sd0};  // 0 while Effect is held
+logic signed [15:0] sc_r [2] = '{16'sd0, 16'sd0};
+logic               go1 = 1'b0, go2 = 1'b0;
 always_ff @(posedge clk) begin
-	if (tick) begin
-		for (int p = 0; p < 2; p++) begin
+	go1 <= tick;
+	go2 <= go1;
+end
+always_ff @(posedge clk) begin
+	for (int p = 0; p < 2; p++) begin
+		if (tick) begin
 			logic signed [7:0]  ax, tgt;
 			logic signed [10:0] step;
-			logic signed [13:0] sc;
 			logic               r, l, full, half, dz;
 			ax   = $signed(ana[p][7:0]);
 			full = ax >= 8'sd112 || ax <= -8'sd112;
 			half = ax >= 8'sd64 || ax <= -8'sd64;
 			dz   = ax < 8'sd8 && ax > -8'sd8;
-			r    = pad[p][0] && !pad[p][1];
-			l    = pad[p][1] && !pad[p][0];
+			r    = (pad[p][0] | pad[p][3]) && !(pad[p][1] | pad[p][2]);
+			l    = (pad[p][1] | pad[p][2]) && !(pad[p][0] | pad[p][3]);
 			tgt  = 8'sd0;
 			case (src[p])
 				2'd0: begin
@@ -174,26 +185,32 @@ always_ff @(posedge clk) begin
 			end
 			step = step + {{3{tgt[7]}}, tgt} - {{3{a_prev[p][7]}}, a_prev[p]};
 			a_prev[p] <= tgt;
-			// step * k / 8, k = spd or 8 for 0, by shifts and adds
-			sc = {11'd0, frac[p]};
-			if (spd[p] == 3'd0) begin
-				sc = sc + ({{3{step[10]}}, step} <<< 3);
-			end
-			else begin
-				if (spd[p][0]) begin
-					sc = sc + {{3{step[10]}}, step};
-				end
-				if (spd[p][1]) begin
-					sc = sc + ({{3{step[10]}}, step} <<< 1);
-				end
-				if (spd[p][2]) begin
-					sc = sc + ({{3{step[10]}}, step} <<< 2);
+			step_r[p] <= pad[p][15] ? 11'sd0 : step;
+		end
+		else if (go1) begin
+			// step * k by shifts and adds, the direction applied
+			logic signed [15:0] sx, sc;
+			logic        [4:0]  k;
+			k  = (spd[p] > 5'd20) ? 5'd20 : spd[p];
+			sx = {{5{step_r[p][10]}}, step_r[p]};
+			sc = 16'sd0;
+			for (int b = 0; b < 5; b++) begin
+				if (k[b]) begin
+					sc = sc + (sx <<< b);
 				end
 			end
-			if (!pad[p][15]) begin
-				tt[p] <= tt[p] + sc[12:3];
-				frac[p] <= sc[2:0];
-			end
+			sc_r[p] <= rev ? -sc : sc;
+		end
+		else if (go2) begin
+			acc[p] <= acc[p] + sc_r[p];
+		end
+		else if (acc[p] >= 16'sd20) begin
+			tt[p]  <= tt[p] + 1'd1;
+			acc[p] <= acc[p] - 16'sd20;
+		end
+		else if (acc[p] <= -16'sd20) begin
+			tt[p]  <= tt[p] - 1'd1;
+			acc[p] <= acc[p] + 16'sd20;
 		end
 	end
 end

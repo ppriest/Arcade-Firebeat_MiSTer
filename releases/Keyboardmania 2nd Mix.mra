@@ -11,8 +11,8 @@
     <!-- rtl/firebeat_sys.sv's download: the BIOS (ROM_LOAD16_WORD_SWAP), then the dongle at
          0x80000, the RTC preset at
          0x82000: scripts/rtc/kbm.nv (MAME's .nv after the Test menu's BACKUP CLEAR; the NVRAM file, loaded
-         after, replaces it); written and checked by scripts/gen_mra.py. The discs go in the OSD's slots:
-         a01 ja a01.chd as the program CD, a01 ja a02.chd as the audio CD. -->
+         after, replaces it); written and checked by scripts/gen_mra.py. The discs,
+         mounted at load from games/kbm2nd/ (Main_MiSTer's MRA <file>, root="games"): a01 ja a01.chd as the program CD, a01 ja a02.chd as the audio CD. -->
     <rom index="0" zip="kbm2nd.zip" md5="none">
         <interleave output="16">
             <part name="974a03.21e" crc="ef9a932d" map="12"/>
@@ -167,4 +167,7 @@
     <nvram index="4" size="6295608"/>
     <!-- Firebeat.sv's J1 line: joystick bit 4 + i is name i -->
     <buttons names="Start,Coin,Test,Service,Pause" count="2"/>
+    <!-- the OSD's image slots, S0 and S1 (Firebeat.sv) -->
+    <file type="s" index="0" root="games" path="kbm2nd/a01 ja a01.chd" delay="0"/>
+    <file type="s" index="1" root="games" path="kbm2nd/a01 ja a02.chd" delay="0"/>
 </misterromdescription>

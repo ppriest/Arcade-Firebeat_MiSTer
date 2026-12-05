@@ -10,8 +10,8 @@
 
     <!-- rtl/firebeat_sys.sv's download: the BIOS (ROM_LOAD16_WORD_SWAP), the SPU's program
          (likewise) at 0x80000, the dongle at 0x100000, the RTC preset at 0x102000 (the NVRAM
-         file, loaded after, replaces it); written and checked by scripts/gen_mra.py. The discs go in the OSD's slots:
-         a05jca01.chd as the program CD, a05jca02.chd as the hard disk. -->
+         file, loaded after, replaces it); written and checked by scripts/gen_mra.py. The discs,
+         mounted at load from games/bm3core/ (Main_MiSTer's MRA <file>, root="games"): a05jca01.chd as the program CD, a05jca02.chd as the hard disk. -->
     <rom index="0" zip="bm3core.zip" md5="none">
         <interleave output="16">
             <part name="972maina01.21e" crc="9de35bfd" map="12"/>
@@ -38,4 +38,7 @@
     <nvram index="4" size="6295608"/>
     <!-- Firebeat.sv's J1 line: joystick bit 4 + i is name i -->
     <buttons names="Key 1,Key 2,Key 3,Key 4,Key 5,Start,Pedal,Coin,Test,Service,Pause,Effect" count="1"/>
+    <!-- the OSD's image slots, S0 and S1 (Firebeat.sv) -->
+    <file type="s" index="0" root="games" path="bm3core/a05jca01.chd" delay="0"/>
+    <file type="s" index="1" root="games" path="bm3core/a05jca02.chd" delay="0"/>
 </misterromdescription>

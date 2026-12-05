@@ -179,6 +179,13 @@ def read_crc(z, crc):
     raise KeyError(crc)
 
 
+def disc_folder(setname):
+    """games/<folder>/ holding the set's discs: the first set in SETS with the same pair (a
+    license-expired clone shares its parent's)."""
+    cds = tuple(SETS[setname]["cds"])
+    return next(n for n, t in SETS.items() if tuple(t["cds"]) == cds)
+
+
 def write(setname, s, romdirs, mamever):
     zname = s.get("zip", setname)
     zp = find_zip(romdirs, zname)
@@ -242,6 +249,7 @@ def write(setname, s, romdirs, mamever):
              it (beq +0) given the byte difference, so the BIOS's byte sum is unchanged -->""" + patch_part
     rbf = s["rbf"] if "rbf" in s else "Firebeat_popn" if popn else "Firebeat_kbm" if s.get("kbm") else "Firebeat_ppp"
     rotation = "vertical (ccw)" if s.get("kbm") else "horizontal"
+    folder = disc_folder(setname)
     text = f"""<misterromdescription>
     <name>{name}</name>
     <setname>{setname}</setname>
@@ -252,8 +260,8 @@ def write(setname, s, romdirs, mamever):
     <category>Rhythm</category>
     <rotation>{rotation}</rotation>
 
-    <!-- rtl/firebeat_sys.sv's download: {layout}; written and checked by scripts/gen_mra.py. The discs go in the OSD's slots:
-         {s['cds'][0]}.chd as {discs}. -->
+    <!-- rtl/firebeat_sys.sv's download: {layout}; written and checked by scripts/gen_mra.py. The discs,
+         mounted at load from games/{folder}/ (Main_MiSTer's MRA <file>, root="games"): {s['cds'][0]}.chd as {discs}. -->
     <rom index="0" zip="{zname}.zip" md5="none">
         <interleave output="16">
             <part name="{bname}" crc="{bcrc}" map="12"/>
@@ -269,6 +277,9 @@ def write(setname, s, romdirs, mamever):
     <nvram index="4" size="{NVRAM_SIZE}"/>
     <!-- Firebeat.sv's J1 line: joystick bit 4 + i is name i -->
     <buttons names="{buttons}" count="{players}"/>
+    <!-- the OSD's image slots, S0 and S1 (Firebeat.sv) -->
+    <file type="s" index="0" root="games" path="{folder}/{s['cds'][0]}.chd" delay="0"/>
+    <file type="s" index="1" root="games" path="{folder}/{s['cds'][1]}.chd" delay="0"/>
 </misterromdescription>
 """
     sub = s["dir"] if "dir" in s else ("_alternatives/" + s["alt"] if "alt" in s else "")

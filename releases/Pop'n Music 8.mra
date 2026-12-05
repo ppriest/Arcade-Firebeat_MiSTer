@@ -10,8 +10,8 @@
 
     <!-- rtl/firebeat_sys.sv's download: the BIOS (ROM_LOAD16_WORD_SWAP), the SPU's program
          (likewise) at 0x80000, the dongle at 0x100000, the RTC preset at 0x102000 (the NVRAM
-         file, loaded after, replaces it); written and checked by scripts/gen_mra.py. The discs go in the OSD's slots:
-         gqb30jaa01.chd as the program CD, gqb30jaa02.chd as the data DVD. -->
+         file, loaded after, replaces it); written and checked by scripts/gen_mra.py. The discs,
+         mounted at load from games/popn8/ (Main_MiSTer's MRA <file>, root="games"): gqb30jaa01.chd as the program CD, gqb30jaa02.chd as the data DVD. -->
     <rom index="0" zip="popn8.zip" md5="none">
         <interleave output="16">
             <part name="a02jaa03.21e" crc="43ecc093" map="12"/>
@@ -32,4 +32,7 @@
     <nvram index="4" size="6295608"/>
     <!-- Firebeat.sv's J1 line: joystick bit 4 + i is name i -->
     <buttons names="White 1,Yellow 1,Green 1,Blue 1,Red,Blue 2,Green 2,Yellow 2,White 2,Coin,Test,Service,Pause" count="1"/>
+    <!-- the OSD's image slots, S0 and S1 (Firebeat.sv) -->
+    <file type="s" index="0" root="games" path="popn8/gqb30jaa01.chd" delay="0"/>
+    <file type="s" index="1" root="games" path="popn8/gqb30jaa02.chd" delay="0"/>
 </misterromdescription>

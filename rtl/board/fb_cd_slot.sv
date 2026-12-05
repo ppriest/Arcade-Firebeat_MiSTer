@@ -2,7 +2,7 @@
 //
 // A disc in an hps_io image slot, for one fb_atapi drive.
 //
-// The image (MiSTer_Firebeat's support/firebeat, sim/board_tb's server): the disc's frames by
+// The image (Main_MiSTer's support/firebeat, sim/board_tb's server): the disc's frames by
 // logical frame number (MAME's cdrom_file logical LBA), 2,352 bytes each, then padding to a 512-byte
 // block, then two blocks of TOC:
 //   bytes 0-3   "FBTC"

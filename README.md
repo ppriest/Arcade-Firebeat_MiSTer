@@ -27,6 +27,16 @@ with Quartus Prime 17.0.2 Lite for the DE10-nano.
 
 ## History
 
+**20261205**
+* Beatmania III: `Arcade-Firebeat_bm3_20261205.rbf`
+  * Deck controls as the DJ-Main core: d-pad Up and Right turn one way, Down and Left the other
+  * 'Deck direction' in the OSD reverses both decks
+  * Deck speed in 5% steps from 5% to 100%, 65% by default (saved speeds reset)
+  * 'Center mode' also swaps the P1/P2 pedals
+  * Main_MiSTer 20261203
+    * makes MiSTer_Firebeat redundant
+    * auto-mounts CD/DVD/HDDs, so no need for Firebeat_disc_slots.zip either
+
 **20261129**
 * Beatmania III: `Arcade-Firebeat_bm3_20261129.rbf`
   * Intro/title flicker and skipped frames fixed
@@ -72,16 +82,14 @@ with Quartus Prime 17.0.2 Lite for the DE10-nano.
   chdman extractcd -i gcc01jca01.chd -o gcc01jca01.cue -ob gcc01jca01.bin
   ```
 
-* CHDs need one of:
-  * `Main_MiSTer` >= 23 Nov 2026 from update/update_all (nightly, or in next release)
-  * `MiSTer_Firebeat` (a Main_MiSTer build with CHD support for Firebeat), from the latest `releases/MiSTer_Firebeat_*.zip`. Upload it as `MiSTer_Firebeat` in the root of the SDCard and add to `MiSTer.ini`:
+* CHDs (CDs, DVDs, HDDs) need `Main_MiSTer` 20261203 or later. `MiSTer_Firebeat` and its
+  `main=MiSTer_Firebeat` line in `MiSTer.ini` are no longer needed.
 
-```
-[Firebeat*]
-main=MiSTer_Firebeat
-```
-
-* Unpacking `releases/Firebeat_disc_slots.zip` will prevent you having to manually mount all of the CHDs/discs during boot. It should be unzipped in the root of the SDCard.
+* Each `.mra` mounts its set's discs when it loads, from the folder and file names in the game's
+  Discs table below (Main_MiSTer's MRA `<file>` lines; Main_MiSTer >= 20261203). Discs kept
+  elsewhere, or raw `.bin`/`.img` files, are mounted from the OSD instead, or the `.mra`'s `<file>`
+  paths edited to match. `Firebeat_disc_slots.zip` is no longer needed; its `config/<set>.s0`/`.s1`
+  files can be deleted.
 
 * If choosing a disc in the OSD returns to the menu without mounting it, either the SDCard is read-only or the file is corrupt, or you're not running :
   * Read-only: `touch /media/fat/test` fails. After filesystem errors Linux mounts the card read-only, and Main then fails to open any disc. Repair the card (`chkdsk /f` on a PC).
@@ -114,8 +122,8 @@ Each set's two discs go in a folder named after the set, under `games/`, with MA
 | ParaParaParadise | `games/ppp/` | `977jaa01.chd` | `977jaa02.chd` |
 | ParaParaDancing | `games/ppd/` | `977kaa01.chd` | `977kaa02.chd` |
 
-Mount both from the OSD after loading the game: **Program CD** the `...01` disc, **Audio CD** the
-`...02` disc. If you followed the earlier step this should be avoided.
+The `.mra` mounts both ([Requirements](#requirements)). By hand, from the OSD: **Program CD** the
+`...01` disc, **Audio CD** the `...02` disc.
 
 **ATAPI: NG, ERROR 140: ATAPI INIT ERROR** at the BIOS's check means no Program CD was mounted: mount it, then reset (OSD, "Reset and close OSD").
 
@@ -170,7 +178,7 @@ Controllers:
 
 | Controller | Game | Connection | Set-up |
 |-|-|-|-|
-| ParaParaParadise controller (PS2) | ParaParaParadise | USB | Needs `MiSTer_Firebeat` (above), which switches it on, or, with the standard Main, `releases/ppp_controller_*.zip` unzipped onto the SD card's root: run `ppp_controller` from the Scripts menu to switch it on until the next restart, or `ppp_controller_boot` once to switch it on at every boot (again to undo; the zip is not yet tried on the board). Then map its sensors and buttons. Remember that as it's a USB Joystick, you may need to reset the mapping of controllers to players to use it. |
+| ParaParaParadise controller (PS2) | ParaParaParadise | USB | `releases/ppp_controller_*.zip` unzipped onto the SD card's root: run `ppp_controller` from the Scripts menu to switch it on until the next restart, or `ppp_controller_boot` once to switch it on at every boot (again to undo; the zip is not yet tried on the board). Then map its sensors and buttons. Remember that as it's a USB Joystick, you may need to reset the mapping of controllers to players to use it. |
 
 ![PPP_PSX_Controller.jpg](docs/setup/PPP_PSX_Controller.jpg)
 
@@ -201,7 +209,8 @@ Each set's two discs go in a folder named after the set, under `games/`, with MA
 The license-expired clones use the folder of the set with the same discs: `popnanma` popnanm's,
 `popnanm2a` popnanm2's, `popnanm2jaa` popnanm2ja's.
 
-Mount both from the OSD after loading the game: **Program CD** the `...01` disc, **Data DVD** the `...02` disc. If you followed the earlier step this should be avoided.
+The `.mra` mounts both ([Requirements](#requirements)). By hand, from the OSD: **Program CD** the
+`...01` disc, **Data DVD** the `...02` disc.
 
 **ATAPI: NG, ERROR 140: ATAPI INIT ERROR** at the BIOS's check means no Program CD was
 mounted: mount it, then reset (OSD, "Reset and close OSD").
@@ -270,8 +279,8 @@ Each set's two discs go in a folder named after the set, under `games/`, with MA
 | Keyboardmania 2nd Mix | `games/kbm2nd/` | `a01 ja a01.chd` | `a01 ja a02.chd` |
 | Keyboardmania 3rd Mix | `games/kbm3rd/` | `a12jaa01.chd` | `a12jaa02.chd` |
 
-Mount both from the OSD after loading the game: **Program CD** the `...01` disc, **Audio CD** the
-`...02` disc.
+The `.mra` mounts both ([Requirements](#requirements)). By hand, from the OSD: **Program CD** the
+`...01` disc, **Audio CD** the `...02` disc.
 
 **ATAPI: NG, ERROR 140: ATAPI INIT ERROR** at the BIOS's check means no Program CD was
 mounted: mount it, then reset (OSD, "Reset and close OSD").
@@ -336,7 +345,6 @@ Mapping multiple USB keyboards:
 Added recently for Psikyo-PS4, it's possible to use multiple USB keyboards independently, but you have to tell it to use the keyboard as a controller _instead_. It won't be mapped to control the OSD by default in that case. You need to use 'keyboard_as_joystick' for that, withthe VID/PID for your USB device, and optionally, you can force it to be bound to a particular player as here.
 ```
 [Firebeat*]
-main=MiSTer_Firebeat
 keyboard_as_joystick=0x3434D030
 ;player_1_controller=046D_4024 
 player_2_controller=3434_D030
@@ -365,8 +373,8 @@ after the set under `games/`:
 | Beatmania III Append 7th Mix | `games/bm37th/` | `gcb07jca01.chd` | `gcb07jca02.chd` (3.8 GB) |
 | Beatmania III The Final | `games/bm3final/` | `gcc01jca01.chd` | `gcc01jca02.chd` (4.6 GB) |
 
-Mount both from the OSD after loading the game: **Program CD** the `...01` disc, **Hard disk** the
-`...02` image. The hard disk CHDs need `MiSTer_Firebeat` ([Requirements](#requirements)); a raw
+The `.mra` mounts both ([Requirements](#requirements)). By hand, from the OSD: **Program CD** the
+`...01` disc, **Hard disk** the `...02` image. A raw
 image from `chdman extracthd` works with the standard Main. Files over 4 GB need an exFAT card.
 
 The game should just boot without needing to flash anything manually.
@@ -386,8 +394,9 @@ The game should just boot without needing to flash anything manually.
 | Coin, Test, Service | cabinet switches |
 | Pause | suspends the CPU |
 
-Each player's turntable comes from the stick, the d-pad or the mouse, chosen with the OSD's
-**P1 deck** and **P2 deck**:
+Each player's turntable comes from the left stick's left-right axis, the d-pad (Up and Right turn
+it one way, Down and Left the other, as in the DJ-Main core) or the mouse, chosen with the OSD's
+**P1 deck** and **P2 deck**; **Deck direction** reverses both:
 
 | Source | The turntable |
 |-|-|
@@ -396,11 +405,12 @@ Each player's turntable comes from the stick, the d-pad or the mouse, chosen wit
 | D-pad | the d-pad, or the stick pushed past half way, turns it |
 | Mouse | the mouse's left-right movement; the d-pad turns it |
 
-**P1 deck speed** and **P2 deck speed** scale all of a deck's movement, from 100% down to 13% in
-eighths; 63% by default.
+**P1 deck speed** and **P2 deck speed** scale all of a deck's movement, from 5% to 100% in 5%
+steps; 65% by default.
 
-**Center mode** swaps the two pads' keys 1-5 and Start between the players, so one pad plays with
-P1's deck and P2's keys. Decks, pedals and the other buttons stay with their own pad.
+**Center mode** swaps the two pads' keys 1-5, Start and pedals between the players (the keyboard's
+X pedal goes with pad 1's), so one pad plays with P1's deck and P2's keys and pedal. Decks and the
+other buttons stay with their own pad.
 
 You can use one of the many PSX/PS2-era official or unofficial Betamania III or Betamania IIDX controllers. The USB ones should just work for the keys, and you shoul dbe able to get a desirable behaviour with the deck speed option. SNAC support is not there for these as I don't have one.
 
@@ -542,7 +552,7 @@ The 20261114 release builds (fitted on that date); block counts and extents per 
 
 ![Firebeat_kbm floorplan](docs/floorplan/Firebeat_kbm.png)
 
-`Firebeat_bm3` (the 20261129 release, fitted on that date), `c529a37`, seed 2 ([groups](docs/floorplan/Firebeat_bm3_groups.md)):
+`Firebeat_bm3` (the 20261205 release, fitted on 20261130), `f62bdf6`, seed 2 ([groups](docs/floorplan/Firebeat_bm3_groups.md)):
 
 ![Firebeat_bm3 floorplan](docs/floorplan/Firebeat_bm3.png)
 
@@ -607,19 +617,19 @@ DE10-nano's Cyclone V 5CSEBA6, speed grade 7, every clock positive (`clk_sys` +0
 
 87% of ALMs.
 
-`Firebeat_bm3` revision at `c529a37` (the 20261129 release), fitter seed 2, every clock positive
-(`clk_sys` +1.073 ns, `clk_mem` +0.651 ns, HDMI +0.004 ns; hold +0.237 ns at worst):
+`Firebeat_bm3` revision at `f62bdf6` (the 20261205 release), fitter seed 2, every clock positive
+(`clk_sys` +1.202 ns, `clk_mem` +0.553 ns, HDMI +0.300 ns; hold +0.201 ns at worst):
 
 | resource | used | available |
 | --- | --- | --- |
-| Logic (ALMs) | 36,716 | 41,910 |
-| Registers | 37,586 | |
+| Logic (ALMs) | 36,668 | 41,910 |
+| Registers | 37,513 | |
 | Block memory bits | 3,720,305 | 5,662,720 |
 | RAM blocks | 502 | 553 |
 | DSP blocks | 54 | 112 |
 | PLLs | 4 | 6 |
 
-88% of ALMs.
+87% of ALMs.
 
 ## AI Attestation
 

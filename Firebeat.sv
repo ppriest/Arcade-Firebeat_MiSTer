@@ -6,7 +6,7 @@
 // Clocks (rtl/pll, ROADMAP "Clocks"): clk_sys 66.667 MHz (the board, the picture at clk_sys/4,
 // DDR3); clk_mem 133.333 MHz, the SDRAM controller's; SDRAM_CLK 133.333 MHz shifted 3750 ps.
 // Discs: image slots 0 (program CD) and 1 (audio CD; FB_POPN the SPU's data DVD), CHDs served by
-// MiSTer_Firebeat (scripts/main_mister).
+// Main_MiSTer's support/firebeat.
 
 module emu
 (
@@ -113,9 +113,10 @@ localparam CONF_STR = {
 	"-;",
 	"O[84:83],P1 deck,Auto,Analog,D-pad,Mouse;",
 	"O[86:85],P2 deck,Auto,Analog,D-pad,Mouse;",
-	// deck speed: the OSD's value + 5 is bm3_ctrl's (n/8, 0 for 8/8), so 63% is the default
-	"O[89:87],P1 deck speed,63%,75%,88%,100%,13%,25%,38%,50%;",
-	"O[92:90],P2 deck speed,63%,75%,88%,100%,13%,25%,38%,50%;",
+	// deck speed in twentieths, 65% the default (bm3_spd)
+	"O[98:94],P1 deck speed,65%,70%,75%,80%,85%,90%,95%,100%,5%,10%,15%,20%,25%,30%,35%,40%,45%,50%,55%,60%;",
+	"O[103:99],P2 deck speed,65%,70%,75%,80%,85%,90%,95%,100%,5%,10%,15%,20%,25%,30%,35%,40%,45%,50%,55%,60%;",
+	"O[104],Deck direction,Normal,Reversed;",
 	"O[93],Center mode,Off,On;",
 `endif
 	"-;",
@@ -354,19 +355,26 @@ wire       k_test = joy[6] | joy1[6] | key0[13], k_svc = joy[7] | joy1[7];
 // 9 Service, X P1's pedal, the dial keys.
 wire [31:0] bp1 = joy | key0, bp2 = joy1 | key1;
 wire [31:0] bpa = bp1 | bp2;
-// Center mode (bm3): the pads' keys 1-5 and Start swap sides, so pad 1 plays P2's keys beside P1's
-// deck; decks, pedals and the rest stay with their pad
+// Center mode (bm3): the pads' keys 1-5, Start and pedals swap sides (keyboard X with pad 1's), so
+// pad 1 plays P2's keys and pedal beside P1's deck; decks and the rest stay with their pad
 wire        bm3_ctr = BM3 && status[93];
 wire  [5:0] bm3_k1 = bm3_ctr ? bp2[9:4] : bp1[9:4];
 wire  [5:0] bm3_k2 = bm3_ctr ? bp1[9:4] : bp2[9:4];
 wire        bm3_pedal1, bm3_kb_b;
+wire        bm3_ped1 = bp1[10] | bm3_pedal1;
+wire        bm3_pd1 = bm3_ctr ? bp2[10] : bm3_ped1;
+wire        bm3_pd2 = bm3_ctr ? bm3_ped1 : bp2[10];
+// deck speed k/20: the OSD's 0-7 are 65%-100%, 8-19 5%-60%
+function automatic [4:0] bm3_spd(input [4:0] v);
+	bm3_spd = (v < 5'd8) ? v + 5'd13 : v - 5'd7;
+endfunction
 wire  [9:0] bm3_tt[2];
 wire  [4:0] bm3_dial[7];
 bm3_ctrl u_bm3_ctrl (
 	.clk(clk_sys), .pad('{bp1, bp2}), .ana('{ana0, ana1}), .mouse(ps2_mouse),
-	.src('{status[84:83], status[86:85]}), .spd('{status[89:87] + 3'd5, status[92:90] + 3'd5}), .ps2_key, .tt(bm3_tt), .dial(bm3_dial), .kb_pedal(bm3_pedal1), .kb_b(bm3_kb_b)
+	.src('{status[84:83], status[86:85]}), .spd('{bm3_spd(status[98:94]), bm3_spd(status[103:99])}), .rev(status[104]), .ps2_key, .tt(bm3_tt), .dial(bm3_dial), .kb_pedal(bm3_pedal1), .kb_b(bm3_kb_b)
 );
-wire [7:0] in0 = BM3 ? {2'b00, bp2[10], bp1[10] | bm3_pedal1, ~bm3_kb_b, ~svc_coin[1],
+wire [7:0] in0 = BM3 ? {2'b00, bm3_pd2, bm3_pd1, ~bm3_kb_b, ~svc_coin[1],
                         ~(bpa[13] | svc_coin[0]), ~bpa[12]}
               : POPN ? ~j[11:4]
               : KBM ? {3'b111, ~k_coin, ~k_svc, ~k_test, ~k_start2, ~k_start1}

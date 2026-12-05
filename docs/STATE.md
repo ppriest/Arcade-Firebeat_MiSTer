@@ -27,7 +27,7 @@ every frame.
 | ATAPI packet and data-out bytes | `fb_atapi.sv` `cmd`, `dout` | 8 x 12; 8 x 64 | 76 a drive | yes |
 | disc TOC | `rtl/board/fb_cd_slot.sv` `t_lo`, `t_hi`, `t_fl`, `t_ct` | 48 x 128 | 768 a drive | skip: read from the slot again at mount |
 | MIDI keyboard note map | `rtl/kbm_usbmidi.sv` `on` | 128 | 16 bytes | skip: input, like the PS/2 keys |
-| bm3 turntable counts and effect dials | `rtl/bm3_ctrl.sv` `tt`, `dial`, `a_prev`, `frac` | 10 x 2; 5 x 7; 8 x 2; 3 x 2 | 13 bytes | yes: the game reads the counts relative, and a restored count unlike the saved one is a turn of the deck or dial |
+| bm3 turntable counts and effect dials | `rtl/bm3_ctrl.sv` `tt`, `dial`, `a_prev`, `acc` (`step_r`, `sc_r` are retaken each frame) | 10 x 2; 5 x 7; 8 x 2; 16 x 2 | 16 bytes | yes: the game reads the counts relative, and a restored count unlike the saved one is a turn of the deck or dial |
 | English-instructions disc identity | `rtl/board/fb_kbm_en.sv` `vol` | 32 | 4 bytes | skip: read again with the volume descriptor at boot |
 | DMA source blocks | `rtl/board/fb_ppc_dma.sv` `blk`, `fb` | 256 x 3 | 96 | skip if the dump waits for the DMA to be idle |
 | SPU RAM | `rtl/spu/fb_spu68k.sv` `ram_h`, `ram_l` | 8 x 128K x 2 | 256 KB | yes; not yet reachable from the dump |

@@ -2,7 +2,7 @@
 //
 // A DVD in an hps_io image slot, for the SPU's fb_atapi drive (Pop'n Music's data DVD).
 //
-// The image (MiSTer_Firebeat's support/firebeat, for a DVD CHD): the disc's 2,048-byte sectors
+// The image (Main_MiSTer's support/firebeat, for a DVD CHD): the disc's 2,048-byte sectors
 // back to back, sector n at byte 2048 n, four 512-byte blocks each. The TOC the drive sees is
 // one data track from sector 0, the lead-out at the image's end.
 //
