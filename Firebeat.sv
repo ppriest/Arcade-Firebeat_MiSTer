@@ -113,9 +113,9 @@ localparam CONF_STR = {
 	"-;",
 	"O[84:83],P1 deck,Auto,Analog,D-pad,Mouse;",
 	"O[86:85],P2 deck,Auto,Analog,D-pad,Mouse;",
-	// deck speed in twentieths, 65% the default (bm3_spd)
-	"O[98:94],P1 deck speed,65%,70%,75%,80%,85%,90%,95%,100%,5%,10%,15%,20%,25%,30%,35%,40%,45%,50%,55%,60%;",
-	"O[103:99],P2 deck speed,65%,70%,75%,80%,85%,90%,95%,100%,5%,10%,15%,20%,25%,30%,35%,40%,45%,50%,55%,60%;",
+	// deck speed in twentieths, 30% the default (bm3_spd)
+	"O[98:94],P1 deck speed,30%,35%,40%,45%,50%,55%,60%,65%,70%,75%,80%,85%,90%,95%,100%,5%,10%,15%,20%,25%;",
+	"O[103:99],P2 deck speed,30%,35%,40%,45%,50%,55%,60%,65%,70%,75%,80%,85%,90%,95%,100%,5%,10%,15%,20%,25%;",
 	"O[104],Deck direction,Normal,Reversed;",
 	"O[93],Center mode,Off,On;",
 `endif
@@ -364,9 +364,9 @@ wire        bm3_pedal1, bm3_kb_b;
 wire        bm3_ped1 = bp1[10] | bm3_pedal1;
 wire        bm3_pd1 = bm3_ctr ? bp2[10] : bm3_ped1;
 wire        bm3_pd2 = bm3_ctr ? bm3_ped1 : bp2[10];
-// deck speed k/20: the OSD's 0-7 are 65%-100%, 8-19 5%-60%
+// deck speed k/20: the OSD's 0-14 are 30%-100%, 15-19 5%-25%
 function automatic [4:0] bm3_spd(input [4:0] v);
-	bm3_spd = (v < 5'd8) ? v + 5'd13 : v - 5'd7;
+	bm3_spd = (v < 5'd15) ? v + 5'd6 : v - 5'd14;
 endfunction
 wire  [9:0] bm3_tt[2];
 wire  [4:0] bm3_dial[7];

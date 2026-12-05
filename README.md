@@ -31,7 +31,7 @@ with Quartus Prime 17.0.2 Lite for the DE10-nano.
 * Beatmania III: `Arcade-Firebeat_bm3_20261205.rbf`
   * Deck controls as the DJ-Main core: d-pad Up and Right turn one way, Down and Left the other
   * 'Deck direction' in the OSD reverses both decks
-  * Deck speed in 5% steps from 5% to 100%, 65% by default (saved speeds reset)
+  * Deck speed in 5% steps from 5% to 100%, 30% by default (saved speeds reset)
   * 'Center mode' also swaps the P1/P2 pedals
   * Main_MiSTer 20261203
     * makes MiSTer_Firebeat redundant
@@ -406,7 +406,7 @@ it one way, Down and Left the other, as in the DJ-Main core) or the mouse, chose
 | Mouse | the mouse's left-right movement; the d-pad turns it |
 
 **P1 deck speed** and **P2 deck speed** scale all of a deck's movement, from 5% to 100% in 5%
-steps; 65% by default.
+steps; 30% by default.
 
 **Center mode** swaps the two pads' keys 1-5, Start and pedals between the players (the keyboard's
 X pedal goes with pad 1's), so one pad plays with P1's deck and P2's keys and pedal. Decks and the
@@ -552,7 +552,7 @@ The 20261114 release builds (fitted on that date); block counts and extents per 
 
 ![Firebeat_kbm floorplan](docs/floorplan/Firebeat_kbm.png)
 
-`Firebeat_bm3` (the 20261205 release, fitted on 20261130), `f62bdf6`, seed 2 ([groups](docs/floorplan/Firebeat_bm3_groups.md)):
+`Firebeat_bm3` (the 20261205 release, fitted on that date), `fef5e9c`, seed 2 ([groups](docs/floorplan/Firebeat_bm3_groups.md)):
 
 ![Firebeat_bm3 floorplan](docs/floorplan/Firebeat_bm3.png)
 
@@ -617,19 +617,19 @@ DE10-nano's Cyclone V 5CSEBA6, speed grade 7, every clock positive (`clk_sys` +0
 
 87% of ALMs.
 
-`Firebeat_bm3` revision at `f62bdf6` (the 20261205 release), fitter seed 2, every clock positive
-(`clk_sys` +1.202 ns, `clk_mem` +0.553 ns, HDMI +0.300 ns; hold +0.201 ns at worst):
+`Firebeat_bm3` revision at `fef5e9c` (the 20261205 release), fitter seed 2, every clock positive
+(`clk_sys` +1.125 ns, `clk_mem` +0.196 ns, HDMI +0.082 ns; hold +0.149 ns at worst):
 
 | resource | used | available |
 | --- | --- | --- |
-| Logic (ALMs) | 36,668 | 41,910 |
-| Registers | 37,513 | |
+| Logic (ALMs) | 37,032 | 41,910 |
+| Registers | 37,657 | |
 | Block memory bits | 3,720,305 | 5,662,720 |
 | RAM blocks | 502 | 553 |
 | DSP blocks | 54 | 112 |
 | PLLs | 4 | 6 |
 
-87% of ALMs.
+88% of ALMs.
 
 ## AI Attestation
 
