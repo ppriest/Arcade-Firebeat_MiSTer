@@ -27,6 +27,17 @@ with Quartus Prime 17.0.2 Lite for the DE10-nano.
 
 ## History
 
+**20261212**
+* MiSTer framework (`sys/`) updated to the current template in all four revisions: `hps_io`'s analog
+  triggers and optional force feedback, the triple-buffered `arcade_video` fix, registered analog
+  audio pins. No core changes.
+  * Beatmania III: `Arcade-Firebeat_bm3_20261212.rbf`, fitter seed 5 (seeds 1 and 2 missed the
+    148.5 MHz HDMI clock by 0.087 and 0.043 ns)
+  * KeyboardMania: `Arcade-Firebeat_kbm_20261212.rbf`, seed 2 (seed 1 missed the HDMI clock by 0.202 ns)
+  * ParaParaParadise: `Arcade-Firebeat_ppp_20261212.rbf`, seed 1, the `Firebeat` revision
+  * pop'n music: `Arcade-Firebeat_popn_20261212.rbf`, seed 7 (seeds 1, 2, 3 and 5 missed by 0.112,
+    0.183, and 0.236 ns, on the HDMI clock or `clk_sys`)
+
 **20261205**
 * Beatmania III: `Arcade-Firebeat_bm3_20261205.rbf`
   * Deck controls as the DJ-Main core: d-pad Up and Right turn one way, Down and Left the other
